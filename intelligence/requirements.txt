@@ -4,3 +4,6 @@ sentence-transformers>=2.7
 faiss-cpu>=1.8
 numpy>=1.26
 psycopg2-binary>=2.9
+# trigger_server.py — incremental per-report pipeline sidecar (Phase 1)
+fastapi>=0.111
+uvicorn[standard]>=0.29

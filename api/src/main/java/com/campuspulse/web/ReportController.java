@@ -4,6 +4,7 @@ import com.campuspulse.entity.AppUser;
 import com.campuspulse.entity.Report;
 import com.campuspulse.repository.AppUserRepository;
 import com.campuspulse.repository.ReportRepository;
+import com.campuspulse.service.IntelligenceTrigger;
 import jakarta.validation.Valid;
 import org.springframework.http.HttpStatus;
 import org.springframework.security.core.Authentication;
@@ -20,7 +21,10 @@ import java.util.List;
 
 /**
  * Thin reporting surface. POST creates a RAW report (no clustering, no scoring, no case
- * assignment) — exactly what the seed loader leaves behind. GET returns the feed.
+ * assignment) and then fires a non-blocking async call to the intelligence trigger sidecar
+ * so the report is clustered, routed, scored, and explained within seconds. If the sidecar
+ * is unavailable, the report is saved and will be processed on the next rescore.ps1 run.
+ * GET returns the feed.
  */
 @RestController
 @RequestMapping("/reports")
@@ -28,10 +32,13 @@ public class ReportController {
 
     private final ReportRepository reports;
     private final AppUserRepository users;
+    private final IntelligenceTrigger trigger;
 
-    public ReportController(ReportRepository reports, AppUserRepository users) {
+    public ReportController(ReportRepository reports, AppUserRepository users,
+                            IntelligenceTrigger trigger) {
         this.reports = reports;
         this.users = users;
+        this.trigger = trigger;
     }
 
     @PostMapping
@@ -49,10 +56,18 @@ public class ReportController {
         r.setSublocation(req.sublocation());
         r.setPhotoUrl(req.photoUrl());
         r.setSource("app");
-        r.setCaseId(null);                                   // raw: clustering happens later
+        r.setCaseId(null);                                   // raw: clustering happens below
         r.setCreatedAt(OffsetDateTime.now(ZoneOffset.UTC));  // store UTC
 
-        return ReportResponse.from(reports.save(r));
+        Report saved = reports.save(r);
+
+        // Kick off the incremental intelligence pipeline asynchronously so the
+        // student's 201 response is never delayed by Python processing.
+        // If the sidecar is down, IntelligenceTrigger logs a WARN and returns;
+        // the report will be processed on the next rescore.ps1 run.
+        trigger.processAsync(saved.getId());
+
+        return ReportResponse.from(saved);
     }
 
     /**

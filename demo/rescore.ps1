@@ -5,6 +5,11 @@
 #
 # Routing rules are read fresh (no cache). This does NOT touch routing rules - if you want
 # the 93.7% baseline, run  .\demo\routing_fix_demo.ps1 -Reset  first.
+#
+# SIDECAR COEXISTENCE: if the intelligence trigger sidecar (trigger_server.py) is running,
+# stop it before running this script.  The full rebuild clears reports.case_id for every
+# report; a sidecar call racing during the rebuild could assign a stale case_id.
+# Restart the sidecar after the rebuild completes.
 
 # NOTE: do NOT use ErrorActionPreference 'Stop' here - the ML libs print harmless warnings
 # to stderr, which 'Stop' would treat as fatal. HF_HUB_OFFLINE uses the cached model (no

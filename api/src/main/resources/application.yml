@@ -24,3 +24,11 @@ spring:
 
 server:
   port: 8080
+
+# Intelligence trigger sidecar (trigger_server.py).
+# After each report submission the API fires a non-blocking async HTTP POST here so the
+# report enters the intelligence pipeline without a manual rescore.ps1 run.
+# If the sidecar is not running the API degrades gracefully: report is saved, WARN logged.
+intelligence:
+  sidecar:
+    url: http://localhost:5050
